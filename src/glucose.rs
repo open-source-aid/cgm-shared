@@ -71,6 +71,14 @@ impl Quality {
     pub const DEVICE_FLAGGED: Self = Self(1 << 3);
     /// The sensor has failed.
     pub const SENSOR_FAILED: Self = Self(1 << 4);
+    /// The sensor measured glucose below the range it reports as a number
+    /// (what a manufacturer's app shows as "LO"). `value` is `None`: there is
+    /// no number to use (06: no sentinel numbers), but this is a result, not
+    /// a missing one. A host shows it as below range and may alert on it.
+    pub const BELOW_RANGE: Self = Self(1 << 5);
+    /// The sensor measured glucose above the range it reports as a number
+    /// ("HI"). `value` is `None`, as for [`BELOW_RANGE`](Self::BELOW_RANGE).
+    pub const ABOVE_RANGE: Self = Self(1 << 6);
 
     pub const fn empty() -> Self {
         Self(0)
@@ -84,8 +92,17 @@ impl Quality {
         Self(bits)
     }
 
+    /// Nothing is flagged. A reading below or above range is not usable: it
+    /// has no number.
     pub const fn is_usable(self) -> bool {
         self.0 == 0
+    }
+
+    /// Below or above the sensor's range ([`BELOW_RANGE`](Self::BELOW_RANGE),
+    /// [`ABOVE_RANGE`](Self::ABOVE_RANGE)), with nothing else flagged: a
+    /// result the host can show, though not as a number.
+    pub const fn is_out_of_range_only(self) -> bool {
+        self.0 == Self::BELOW_RANGE.0 || self.0 == Self::ABOVE_RANGE.0
     }
 
     pub const fn contains(self, other: Self) -> bool {
@@ -159,6 +176,35 @@ mod tests {
         assert_eq!(Quality::default(), Quality::empty());
         assert!(Quality::SENSOR_FAILED.contains(Quality::SENSOR_FAILED));
         assert!(Quality::DEVICE_FLAGGED.contains(Quality::DEVICE_FLAGGED));
+    }
+
+    #[test]
+    fn out_of_range_is_its_own_flag() {
+        for flag in [Quality::BELOW_RANGE, Quality::ABOVE_RANGE] {
+            assert!(!flag.is_usable());
+            assert!(flag.is_out_of_range_only());
+            assert!(!flag.with(Quality::WARMUP).is_out_of_range_only());
+        }
+        assert_eq!(Quality::BELOW_RANGE.bits(), 1 << 5);
+        assert_eq!(Quality::ABOVE_RANGE.bits(), 1 << 6);
+        assert!(!Quality::empty().is_out_of_range_only());
+        assert!(!Quality::BELOW_RANGE
+            .with(Quality::ABOVE_RANGE)
+            .is_out_of_range_only());
+        let all = [
+            Quality::WARMUP,
+            Quality::EXPIRED,
+            Quality::IMPLAUSIBLE,
+            Quality::DEVICE_FLAGGED,
+            Quality::SENSOR_FAILED,
+            Quality::BELOW_RANGE,
+            Quality::ABOVE_RANGE,
+        ];
+        let mut seen = 0u8;
+        for flag in all {
+            assert_eq!(seen & flag.bits(), 0, "each flag has its own bit");
+            seen |= flag.bits();
+        }
     }
 
     #[test]
