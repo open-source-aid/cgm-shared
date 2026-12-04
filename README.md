@@ -27,7 +27,9 @@ Shared contract for sans-IO CGM drivers under the OS-AID driver guideline.
 | Q1 (auxiliary inputs) | No `InputRequired`; pairing inputs known up front are `CgmCommand::Pair` parameters |
 
 Readings are always reported, including unusable ones; `Quality` says why a
-reading should not be used, and the adapter decides what to forward. Gaps are
+reading should not be used, and the adapter decides what to forward. A reading
+below or above the sensor's range has no value and is flagged `BELOW_RANGE` or
+`ABOVE_RANGE` (06: "too low to read" is a state, not a sentinel number). Gaps are
 announced with `CgmEvent::BackfillAvailable` and fetched with
 `CgmCommand::ReadReadings`, so the engine never starts device work on its own
 (E3).

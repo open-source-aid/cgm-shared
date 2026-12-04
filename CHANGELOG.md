@@ -4,6 +4,12 @@
 
 ### API
 
+- `Quality::BELOW_RANGE` and `Quality::ABOVE_RANGE` (bits 5 and 6), and
+  `Quality::is_out_of_range_only`: a reading below or above the range the sensor reports
+  as a number ("LO", "HI") keeps `value: None` (06: no sentinel numbers) and now says
+  which it is, so a host can tell it from a reading with no result. Additive: a reading
+  with either flag is not `is_usable`, as a reading with no value was not usable as a
+  number before; hosts that ignore the flags see what they saw before.
 - `CGM_API_VERSION = 2`. `CgmCommand::Pair` gains `pairing_secret: Option<Secret>`: the
   short secret a person reads off the device or its packaging when the protocol needs one
   to establish a credential — a pairing code on an applicator, a transmitter id, a sensor
